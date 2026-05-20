@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { ApiResponse, Announcement, Complaint, ConversationSummary, DirectMessage, FoodMenuCell, ForumPost, ForumReply, MaintenanceRequest, PG, RentRecord, Room, RoomAssignment, RoomRequest, RoomSuggestion, User } from '../models/models';
+import { ApiResponse, Announcement, Complaint, ConversationSummary, DirectMessage, ElectricityBill, FoodMenuCell, ForumPost, ForumReply, MaintenanceRequest, PG, PGRatingSummary, PGReview, RentRecord, Room, RoomAssignment, RoomRequest, RoomSuggestion, User } from '../models/models';
 
 const BASE = 'http://localhost:8082/api';
 
@@ -254,5 +254,33 @@ export class ApiService {
     const form = new FormData();
     for (let i = 0; i < files.length; i++) form.append('files', files[i]);
     return this.http.post<ApiResponse<string[]>>(`${BASE}/files/upload`, form);
+  }
+
+  // ── PG Reviews ─────────────────────────────────────
+  submitMyReview(rating: number, comment: string): Observable<ApiResponse<PGReview>> {
+    return this.http.post<ApiResponse<PGReview>>(`${BASE}/tenant/reviews`, { rating, comment });
+  }
+  getMyReview(): Observable<ApiResponse<PGReview>> {
+    return this.http.get<ApiResponse<PGReview>>(`${BASE}/tenant/reviews/my`);
+  }
+  getReviewsForPG(pgId: number): Observable<ApiResponse<PGReview[]>> {
+    return this.http.get<ApiResponse<PGReview[]>>(`${BASE}/tenant/pgs/${pgId}/reviews`);
+  }
+  getPGRatingSummary(pgId: number): Observable<ApiResponse<PGRatingSummary>> {
+    return this.http.get<ApiResponse<PGRatingSummary>>(`${BASE}/tenant/pgs/${pgId}/rating`);
+  }
+  getOwnerPGReviews(pgId: number): Observable<ApiResponse<PGReview[]>> {
+    return this.http.get<ApiResponse<PGReview[]>>(`${BASE}/owner/pgs/${pgId}/reviews`);
+  }
+
+  // ── Electricity Bills ──────────────────────────────
+  setElectricityBill(roomId: number, month: string, amount: number, note?: string): Observable<ApiResponse<ElectricityBill>> {
+    return this.http.post<ApiResponse<ElectricityBill>>(`${BASE}/owner/electricity-bills`, { roomId, month, amount, note });
+  }
+  getElectricityBillsForRoom(roomId: number): Observable<ApiResponse<ElectricityBill[]>> {
+    return this.http.get<ApiResponse<ElectricityBill[]>>(`${BASE}/owner/electricity-bills/room/${roomId}`);
+  }
+  getMyElectricityBills(): Observable<ApiResponse<ElectricityBill[]>> {
+    return this.http.get<ApiResponse<ElectricityBill[]>>(`${BASE}/tenant/electricity-bills`);
   }
 }

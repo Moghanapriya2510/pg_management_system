@@ -84,11 +84,17 @@
             </span>
           </td>
           <td>
-            <button *ngIf="r.status!=='PAID'" class="btn btn-success btn-sm"
-                    (click)="markPaid(r.id)" [disabled]="saving===r.id">
-              <span *ngIf="saving===r.id" class="spinner"></span>
-              {{ saving===r.id ? '' : '✓ Mark Paid' }}
-            </button>
+            <div *ngIf="r.status!=='PAID'" style="display:flex;gap:6px;flex-wrap:wrap">
+              <button class="btn btn-success btn-sm"
+                      (click)="markPaid(r.id)" [disabled]="saving===r.id">
+                <span *ngIf="saving===r.id" class="spinner"></span>
+                {{ saving===r.id ? '' : '✓ Mark Paid' }}
+              </button>
+              <button class="btn btn-outline btn-sm" *ngIf="r.tenant?.id"
+                      (click)="messageTenant(r.tenant!.id)" title="Message this tenant">
+                💬 Message
+              </button>
+            </div>
             <span *ngIf="r.status==='PAID'" style="color:var(--secondary);font-size:0.8rem;font-weight:600">
               Paid {{ r.paidDate | date:'dd MMM' }}
             </span>

@@ -2,7 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/services/api.service';
-import { PG, Room } from '../../core/models/models';
+import { ElectricityBill, PG, Room } from '../../core/models/models';
 
 interface RoomRow {
   roomNumber: string;
@@ -156,6 +156,65 @@ export class RoomsComponent implements OnInit {
     this.api.bulkAddRooms(+this.bulkPgId, valid).subscribe({
       next: () => { this.savingBulk = false; this.showBulkModal = false; this.rows = []; this.loadRooms(); },
       error: (err) => { this.savingBulk = false; this.bulkError = err.error?.message || 'Failed to save rooms'; }
+    });
+  }
+
+  // ── Electricity Bill Modal ───────────────────────────────
+  showBillModal = false;
+  billRoom: Room | null = null;
+  billHistory: ElectricityBill[] = [];
+  billMonth = '';
+  billAmount: number | null = null;
+  billNote = '';
+  billSaving = false;
+  billError = '';
+  billSavedMsg = '';
+
+  openBillModal(room: Room) {
+    this.billRoom = room;
+    this.billMonth = new Date().toISOString().slice(0, 7); // YYYY-MM
+    this.billAmount = null;
+    this.billNote = '';
+    this.billError = '';
+    this.billSavedMsg = '';
+    this.billHistory = [];
+    this.showBillModal = true;
+    this.api.getElectricityBillsForRoom(room.id).subscribe({
+      next: r => {
+        this.billHistory = r.data || [];
+        // If bill for current month exists, prefill it
+        const existing = this.billHistory.find(b => b.month === this.billMonth);
+        if (existing) {
+          this.billAmount = existing.amount;
+          this.billNote = existing.note || '';
+        }
+      },
+      error: () => {}
+    });
+  }
+
+  saveBill() {
+    if (!this.billRoom) return;
+    if (!this.billMonth || !this.billMonth.match(/^\d{4}-\d{2}$/)) {
+      this.billError = 'Please choose a month'; return;
+    }
+    if (this.billAmount == null || this.billAmount < 0) {
+      this.billError = 'Please enter a valid amount'; return;
+    }
+    this.billSaving = true;
+    this.billError = '';
+    this.api.setElectricityBill(this.billRoom.id, this.billMonth, this.billAmount, this.billNote || undefined).subscribe({
+      next: r => {
+        this.billSaving = false;
+        this.billSavedMsg = '✓ Electricity bill saved — tenants notified';
+        // refresh history
+        this.api.getElectricityBillsForRoom(this.billRoom!.id).subscribe(h => this.billHistory = h.data || []);
+        setTimeout(() => this.billSavedMsg = '', 2000);
+      },
+      error: (err) => {
+        this.billSaving = false;
+        this.billError = err.error?.message || 'Failed to save bill';
+      }
     });
   }
 }

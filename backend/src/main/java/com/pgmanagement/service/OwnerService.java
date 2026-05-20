@@ -32,6 +32,8 @@ public class OwnerService {
     private final UserRepository userRepository;
     private final RoomRequestRepository roomRequestRepository;
     private final RoomSuggestionService roomSuggestionService;
+    private final ElectricityBillRepository electricityBillRepository;
+    private final PGReviewRepository pgReviewRepository;
 
     // ── Owner Notifications (owner can also mark their own notifications read) ──
     public List<Notification> getOwnerNotifications(User owner) {
@@ -555,5 +557,60 @@ public class OwnerService {
         stats.put("pendingRent", pendingRent);
         stats.put("monthlyRevenue", monthlyRevenue);
         return stats;
+    }
+
+    // ── Electricity Bill ─────────────────────────────────
+    @Transactional
+    public ElectricityBill setElectricityBill(User owner, Long roomId, String month, BigDecimal amount, String note) {
+        Room room = roomRepository.findById(roomId)
+                .orElseThrow(() -> new IllegalArgumentException("Room not found"));
+        if (!room.getPg().getOwner().getId().equals(owner.getId())) {
+            throw new IllegalArgumentException("You do not own this room");
+        }
+        if (month == null || !month.matches("\\d{4}-\\d{2}")) {
+            throw new IllegalArgumentException("Month must be in YYYY-MM format");
+        }
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("Amount must be a non-negative number");
+        }
+
+        ElectricityBill bill = electricityBillRepository.findByRoomAndMonth(room, month)
+                .orElseGet(() -> ElectricityBill.builder().room(room).month(month).build());
+        bill.setAmount(amount);
+        bill.setNote(note);
+        bill = electricityBillRepository.save(bill);
+
+        // Notify each active tenant in this room
+        List<RoomAssignment> active = roomAssignmentRepository.findByRoomAndIsActive(room, true);
+        for (RoomAssignment a : active) {
+            Notification n = Notification.builder()
+                    .user(a.getTenant())
+                    .message("⚡ Electricity bill for " + month + " posted: ₹" + amount + " (Room " + room.getRoomNumber() + ")")
+                    .type("ELECTRICITY")
+                    .isRead(false)
+                    .createdAt(LocalDateTime.now())
+                    .build();
+            notificationRepository.save(n);
+        }
+        return bill;
+    }
+
+    public List<ElectricityBill> getElectricityBillsForRoom(User owner, Long roomId) {
+        Room room = roomRepository.findById(roomId)
+                .orElseThrow(() -> new IllegalArgumentException("Room not found"));
+        if (!room.getPg().getOwner().getId().equals(owner.getId())) {
+            throw new IllegalArgumentException("You do not own this room");
+        }
+        return electricityBillRepository.findByRoomOrderByMonthDesc(room);
+    }
+
+    // ── PG Reviews (owner read-only view of reviews on their PGs) ──
+    public List<PGReview> getReviewsForOwnerPG(User owner, Long pgId) {
+        PG pg = pgRepository.findById(pgId)
+                .orElseThrow(() -> new IllegalArgumentException("PG not found"));
+        if (!pg.getOwner().getId().equals(owner.getId())) {
+            throw new IllegalArgumentException("You do not own this PG");
+        }
+        return pgReviewRepository.findByPgOrderByCreatedAtDesc(pg);
     }
 }

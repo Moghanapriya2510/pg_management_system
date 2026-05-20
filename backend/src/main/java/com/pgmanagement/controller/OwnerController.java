@@ -326,4 +326,34 @@ public class OwnerController {
         forumService.deleteReply(id, getUser(ud));
         return ResponseEntity.ok(ApiResponse.success("Deleted", null));
     }
+
+    // ── Electricity Bills ───────────────────────────────
+    @PostMapping("/electricity-bills")
+    public ResponseEntity<ApiResponse<ElectricityBill>> saveElectricityBill(
+            @AuthenticationPrincipal UserDetails ud,
+            @RequestBody Map<String, Object> body) {
+        Long roomId = Long.valueOf(body.get("roomId").toString());
+        String month = body.get("month").toString();
+        java.math.BigDecimal amount = new java.math.BigDecimal(body.get("amount").toString());
+        String note = body.get("note") != null ? body.get("note").toString() : null;
+        return ResponseEntity.ok(ApiResponse.success("Saved",
+                ownerService.setElectricityBill(getUser(ud), roomId, month, amount, note)));
+    }
+
+    @GetMapping("/electricity-bills/room/{roomId}")
+    public ResponseEntity<ApiResponse<List<ElectricityBill>>> getRoomBills(
+            @PathVariable Long roomId,
+            @AuthenticationPrincipal UserDetails ud) {
+        return ResponseEntity.ok(ApiResponse.success("OK",
+                ownerService.getElectricityBillsForRoom(getUser(ud), roomId)));
+    }
+
+    // ── PG Reviews (owner read-only on own PG) ──
+    @GetMapping("/pgs/{pgId}/reviews")
+    public ResponseEntity<ApiResponse<List<PGReview>>> getMyPgReviews(
+            @PathVariable Long pgId,
+            @AuthenticationPrincipal UserDetails ud) {
+        return ResponseEntity.ok(ApiResponse.success("OK",
+                ownerService.getReviewsForOwnerPG(getUser(ud), pgId)));
+    }
 }

@@ -101,6 +101,68 @@
     </div>
   </div>
 
+  <!-- Electricity Bills (read-only, info-only) -->
+  <div class="card">
+    <div class="card-header"><span class="card-title">⚡ Electricity Bills</span></div>
+    <div class="card-body">
+      <div *ngIf="loadingBills" style="text-align:center;padding:20px;color:var(--gray-400)">Loading...</div>
+      <div *ngIf="!loadingBills && electricityBills.length===0" style="padding:14px;text-align:center;color:var(--gray-500);font-size:0.875rem">
+        No electricity bills posted yet for your room.
+      </div>
+      <div *ngIf="!loadingBills && electricityBills.length>0" style="display:flex;flex-direction:column;gap:10px">
+        <div *ngFor="let b of electricityBills; let i = index"
+             [style.background]="i===0 ? 'var(--warning-light)' : 'var(--gray-50)'"
+             [style.border]="i===0 ? '1px solid var(--warning)' : '1px solid var(--gray-200)'"
+             style="padding:14px 16px;border-radius:var(--radius);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+          <div>
+            <div style="font-weight:700;font-size:0.95rem;color:var(--gray-900)">
+              <span *ngIf="i===0" style="background:var(--warning);color:white;padding:2px 8px;border-radius:var(--radius-full);font-size:0.7rem;margin-right:6px">Latest</span>
+              {{ b.month }}
+            </div>
+            <div *ngIf="b.note" style="font-size:0.8rem;color:var(--gray-500);margin-top:2px">{{ b.note }}</div>
+            <div style="font-size:0.75rem;color:var(--gray-400);margin-top:2px">
+              ≈ ₹{{ splitPerHead(b.amount) | number }} per occupant (split among yourselves)
+            </div>
+          </div>
+          <div style="text-align:right">
+            <div style="font-size:1.4rem;font-weight:800;color:var(--warning)">₹{{ b.amount | number }}</div>
+            <div style="font-size:0.7rem;color:var(--gray-400);text-transform:uppercase;letter-spacing:0.05em">Total for room</div>
+          </div>
+        </div>
+      </div>
+      <div style="font-size:0.75rem;color:var(--gray-400);margin-top:10px;padding:8px 10px;background:var(--gray-50);border-radius:var(--radius-sm)">
+        ℹ️ This is the total bill for your room as set by the owner. How you split it with your roommates is up to you.
+      </div>
+    </div>
+  </div>
+
+  <!-- Review card -->
+  <div class="card">
+    <div class="card-header"><span class="card-title">⭐ Rate Your PG</span></div>
+    <div class="card-body">
+      <div *ngIf="myReview; else noReview" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+        <div>
+          <div style="font-weight:700;color:var(--gray-900);margin-bottom:4px">
+            <span *ngFor="let s of [1,2,3,4,5]" style="font-size:1.1rem">{{ s <= myReview.rating ? '⭐' : '☆' }}</span>
+            <span style="margin-left:8px;color:var(--gray-500);font-size:0.875rem;font-weight:500">({{ myReview.rating }}/5)</span>
+          </div>
+          <div *ngIf="myReview.comment" style="color:var(--gray-600);font-size:0.875rem;font-style:italic">"{{ myReview.comment }}"</div>
+          <div style="font-size:0.75rem;color:var(--gray-400);margin-top:4px">Posted {{ myReview.createdAt | date:'dd MMM yyyy' }}</div>
+        </div>
+        <button class="btn btn-outline btn-sm" (click)="openReviewModal()">✏️ Edit Review</button>
+      </div>
+      <ng-template #noReview>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+          <div>
+            <div style="font-weight:700;color:var(--gray-900);margin-bottom:4px">Share your experience</div>
+            <div style="font-size:0.85rem;color:var(--gray-500)">Help future tenants by rating your PG.</div>
+          </div>
+          <button class="btn btn-primary" (click)="openReviewModal()">⭐ Write a Review</button>
+        </div>
+      </ng-template>
+    </div>
+  </div>
+
   <!-- Vacate action card -->
   <div class="card" *ngIf="!hasVacateRequest()">
     <div style="padding:18px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
@@ -110,6 +172,55 @@
       </div>
       <button class="btn btn-outline" style="border-color:#fecaca;color:#dc2626" (click)="openVacateModal()">
         🚪 Request to Vacate
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Review modal -->
+<div class="modal-overlay" *ngIf="showReviewModal" (click)="showReviewModal=false">
+  <div class="modal" (click)="$event.stopPropagation()" style="max-width:520px">
+    <div class="modal-header">
+      <span class="modal-title">⭐ {{ myReview ? 'Edit your review' : 'Write a review' }}</span>
+      <button class="modal-close" (click)="showReviewModal=false">✕</button>
+    </div>
+    <div class="modal-body">
+      <div *ngIf="reviewError" class="alert alert-error" style="margin-bottom:12px">⚠️ {{ reviewError }}</div>
+      <div *ngIf="reviewSavedMsg" class="alert alert-success" style="margin-bottom:12px">{{ reviewSavedMsg }}</div>
+
+      <div class="form-group">
+        <label class="form-label">Your rating *</label>
+        <div style="display:flex;gap:8px;font-size:2rem;cursor:pointer">
+          <span *ngFor="let s of [1,2,3,4,5]"
+                (click)="setRating(s)"
+                [style.opacity]="s <= reviewRating ? '1' : '0.3'"
+                [style.transform]="s === reviewRating ? 'scale(1.15)' : 'scale(1)'"
+                style="transition:.15s">{{ s <= reviewRating ? '⭐' : '☆' }}</span>
+        </div>
+        <div style="font-size:0.8rem;color:var(--gray-500);margin-top:4px">
+          {{ reviewRating === 5 ? 'Excellent — would recommend' :
+             reviewRating === 4 ? 'Very good' :
+             reviewRating === 3 ? 'It\'s okay' :
+             reviewRating === 2 ? 'Below expectations' :
+             'Disappointing' }}
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Your review (optional)</label>
+        <textarea class="form-control" rows="4" [(ngModel)]="reviewComment"
+                  placeholder="What did you like? What could be better? Was it clean, safe, well-maintained?"></textarea>
+      </div>
+
+      <div style="background:var(--gray-50);border:1px dashed var(--gray-200);padding:10px 12px;border-radius:var(--radius);font-size:0.78rem;color:var(--gray-600)">
+        💡 Your review will be visible to future tenants searching this PG.
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" (click)="showReviewModal=false">Cancel</button>
+      <button class="btn btn-primary" (click)="submitReview()" [disabled]="reviewSaving">
+        <span *ngIf="reviewSaving" class="spinner"></span>
+        {{ reviewSaving ? 'Saving...' : (myReview ? 'Update Review' : 'Submit Review') }}
       </button>
     </div>
   </div>

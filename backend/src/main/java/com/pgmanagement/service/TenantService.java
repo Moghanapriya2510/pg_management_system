@@ -25,6 +25,8 @@ public class TenantService {
     private final NotificationRepository notificationRepository;
     private final PGRepository pgRepository;
     private final RoomRequestRepository roomRequestRepository;
+    private final PGReviewRepository pgReviewRepository;
+    private final ElectricityBillRepository electricityBillRepository;
 
     // ── Room ─────────────────────────────────────────────
     public Optional<RoomAssignment> getMyRoom(User tenant) {
@@ -249,5 +251,53 @@ public class TenantService {
         stats.put("openComplaints", openComplaints);
         stats.put("unreadNotifications", unread);
         return stats;
+    }
+
+    // ── PG Reviews (tenant submits / updates one review for their current PG) ──
+    @Transactional
+    public PGReview submitOrUpdateReview(User tenant, Integer rating, String comment) {
+        if (rating == null || rating < 1 || rating > 5) {
+            throw new IllegalArgumentException("Rating must be between 1 and 5");
+        }
+        RoomAssignment a = roomAssignmentRepository.findByTenantAndIsActive(tenant, true)
+                .orElseThrow(() -> new IllegalArgumentException("Only tenants with an active room assignment can post a review"));
+        PG pg = a.getRoom().getPg();
+
+        PGReview review = pgReviewRepository.findByPgAndTenant(pg, tenant)
+                .orElseGet(() -> PGReview.builder().pg(pg).tenant(tenant).build());
+        review.setRating(rating);
+        review.setComment(comment);
+        return pgReviewRepository.save(review);
+    }
+
+    public Optional<PGReview> getMyReview(User tenant) {
+        return roomAssignmentRepository.findByTenantAndIsActive(tenant, true)
+                .flatMap(a -> pgReviewRepository.findByPgAndTenant(a.getRoom().getPg(), tenant));
+    }
+
+    /** Public read of reviews for a given PG. Used by Search PGs page. */
+    public List<PGReview> getReviewsForPG(Long pgId) {
+        PG pg = pgRepository.findById(pgId)
+                .orElseThrow(() -> new IllegalArgumentException("PG not found"));
+        return pgReviewRepository.findByPgOrderByCreatedAtDesc(pg);
+    }
+
+    public Map<String, Object> getPGRatingSummary(Long pgId) {
+        PG pg = pgRepository.findById(pgId)
+                .orElseThrow(() -> new IllegalArgumentException("PG not found"));
+        List<PGReview> reviews = pgReviewRepository.findByPgOrderByCreatedAtDesc(pg);
+        double avg = reviews.isEmpty() ? 0.0 :
+                reviews.stream().mapToInt(PGReview::getRating).average().orElse(0.0);
+        Map<String, Object> out = new HashMap<>();
+        out.put("count", reviews.size());
+        out.put("average", Math.round(avg * 10.0) / 10.0);
+        return out;
+    }
+
+    // ── Electricity Bills (read-only for tenant) ─────────
+    public List<ElectricityBill> getMyElectricityBills(User tenant) {
+        Optional<RoomAssignment> assignment = roomAssignmentRepository.findByTenantAndIsActive(tenant, true);
+        if (assignment.isEmpty()) return List.of();
+        return electricityBillRepository.findByRoomOrderByMonthDesc(assignment.get().getRoom());
     }
 }

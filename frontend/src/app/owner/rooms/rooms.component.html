@@ -66,6 +66,68 @@
           <span style="font-weight:700;color:var(--primary)">₹{{ room.rentAmount | number }}/mo</span>
         </div>
       </div>
+
+      <button class="btn btn-outline btn-sm" style="width:100%;margin-top:12px;border-color:var(--warning);color:#92400e"
+              (click)="openBillModal(room)">
+        ⚡ Set Electricity Bill
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- Electricity Bill Modal                                              -->
+<!-- ═══════════════════════════════════════════════════════════════════ -->
+<div class="modal-overlay" *ngIf="showBillModal" (click)="showBillModal=false">
+  <div class="modal" (click)="$event.stopPropagation()" style="max-width:560px">
+    <div class="modal-header">
+      <span class="modal-title">⚡ Electricity Bill — Room {{ billRoom?.roomNumber }}</span>
+      <button class="modal-close" (click)="showBillModal=false">✕</button>
+    </div>
+    <div class="modal-body">
+      <div *ngIf="billError" class="alert alert-error" style="margin-bottom:12px">⚠️ {{ billError }}</div>
+      <div *ngIf="billSavedMsg" class="alert alert-success" style="margin-bottom:12px">{{ billSavedMsg }}</div>
+
+      <div style="background:var(--warning-light);color:#78350f;padding:10px 14px;border-radius:var(--radius);font-size:0.82rem;margin-bottom:14px">
+        💡 Enter the total electricity bill for this room. Tenants will see it as read-only information and split it among themselves.
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div class="form-group">
+          <label class="form-label">Month *</label>
+          <input class="form-control" type="month" [(ngModel)]="billMonth">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Amount (₹) *</label>
+          <input class="form-control" type="number" min="0" [(ngModel)]="billAmount" placeholder="e.g. 1800">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Note (optional)</label>
+        <input class="form-control" [(ngModel)]="billNote" placeholder="e.g. Higher than usual due to AC use">
+      </div>
+
+      <div *ngIf="billHistory.length > 0" style="margin-top:18px">
+        <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--gray-500);margin-bottom:8px">📅 Past Bills</div>
+        <div style="display:flex;flex-direction:column;gap:6px;max-height:200px;overflow-y:auto">
+          <div *ngFor="let b of billHistory"
+               style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:var(--gray-50);border-radius:var(--radius-sm);font-size:0.85rem">
+            <div>
+              <span style="font-weight:600">{{ b.month }}</span>
+              <span *ngIf="b.note" style="color:var(--gray-500);margin-left:8px">— {{ b.note }}</span>
+            </div>
+            <span style="font-weight:700;color:var(--warning)">₹{{ b.amount | number }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" (click)="showBillModal=false">Close</button>
+      <button class="btn btn-primary" (click)="saveBill()" [disabled]="billSaving">
+        <span *ngIf="billSaving" class="spinner"></span>
+        {{ billSaving ? 'Saving...' : '✓ Save Bill' }}
+      </button>
     </div>
   </div>
 </div>

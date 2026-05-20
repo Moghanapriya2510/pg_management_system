@@ -2,7 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/services/api.service';
-import { PG } from '../../core/models/models';
+import { PG, PGRatingSummary, PGReview } from '../../core/models/models';
 
 @Component({
   selector: 'app-search-pgs',
@@ -32,6 +32,15 @@ export class SearchPgsComponent implements OnInit {
 
   roomTypes = ['SINGLE', 'DOUBLE', 'TRIPLE', 'DORMITORY'];
 
+  // PG ratings keyed by pgId
+  ratings: { [pgId: number]: PGRatingSummary } = {};
+
+  // Reviews modal state
+  showReviewsModal = false;
+  reviewsForPg: PG | null = null;
+  reviewsList: PGReview[] = [];
+  reviewsLoading = false;
+
   constructor(private api: ApiService) {}
 
   ngOnInit() { this.search(); }
@@ -39,8 +48,34 @@ export class SearchPgsComponent implements OnInit {
   search() {
     this.searching = true;
     this.api.searchPgs(this.city.trim() || undefined, this.locality.trim() || undefined).subscribe({
-      next: r => { this.pgs = r.data || []; this.loading = false; this.searching = false; },
+      next: r => {
+        this.pgs = r.data || [];
+        this.loading = false;
+        this.searching = false;
+        // Fetch ratings for each PG
+        this.pgs.forEach(pg => {
+          this.api.getPGRatingSummary(pg.id).subscribe({
+            next: rr => { if (rr.data) this.ratings[pg.id] = rr.data; },
+            error: () => {}
+          });
+        });
+      },
       error: () => { this.loading = false; this.searching = false; }
+    });
+  }
+
+  ratingFor(pgId: number): PGRatingSummary {
+    return this.ratings[pgId] || { count: 0, average: 0 };
+  }
+
+  openReviews(pg: PG) {
+    this.reviewsForPg = pg;
+    this.reviewsList = [];
+    this.reviewsLoading = true;
+    this.showReviewsModal = true;
+    this.api.getReviewsForPG(pg.id).subscribe({
+      next: r => { this.reviewsList = r.data || []; this.reviewsLoading = false; },
+      error: () => { this.reviewsLoading = false; }
     });
   }
 

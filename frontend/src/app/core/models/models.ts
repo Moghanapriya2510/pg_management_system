@@ -189,3 +189,28 @@ export interface ConversationSummary {
   lastFromMe: boolean;
   unreadCount: number;
 }
+
+export interface PGReview {
+  id: number;
+  pg?: PG;
+  tenant?: User;
+  rating: number;       // 1..5
+  comment: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PGRatingSummary {
+  count: number;
+  average: number;
+}
+
+export interface ElectricityBill {
+  id: number;
+  room?: Room;
+  month: string;        // "YYYY-MM"
+  amount: number;
+  note?: string;
+  createdAt: string;
+  updatedAt: string;
+}

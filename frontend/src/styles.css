@@ -308,8 +308,9 @@ tbody tr:last-child td { border-bottom: none; }
 .feature-list .check { width: 24px; height: 24px; background: rgba(255,255,255,0.2); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; flex-shrink: 0; }
 
 /* ── Upload ── */
-.upload-area { border: 2px dashed var(--gray-300); border-radius: var(--radius); padding: 32px; text-align: center; cursor: pointer; transition: all var(--transition); background: var(--gray-50); }
+.upload-area { display: block; width: 100%; box-sizing: border-box; border: 2px dashed var(--gray-300); border-radius: var(--radius); padding: 32px; text-align: center; cursor: pointer; transition: all var(--transition); background: var(--gray-50); }
 .upload-area:hover { border-color: var(--primary); background: var(--primary-light); }
+.upload-area p { margin: 0; }
 .image-previews { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .image-preview-item { position: relative; width: 72px; height: 72px; }
 .image-preview-item img { width: 100%; height: 100%; object-fit: cover; border-radius: var(--radius-sm); }

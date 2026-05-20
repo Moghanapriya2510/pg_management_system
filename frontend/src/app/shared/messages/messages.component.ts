@@ -1,6 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ConversationSummary, DirectMessage, User } from '../../core/models/models';
@@ -31,11 +32,23 @@ export class MessagesComponent implements OnInit {
   // For "New Chat" picker (filters out partners we already have a conversation with)
   showPicker = false;
 
-  constructor(private api: ApiService, private auth: AuthService) {}
+  constructor(private api: ApiService, private auth: AuthService, private route: ActivatedRoute) {}
 
   ngOnInit() {
-    this.loadConversations();
-    this.api.getChatPartners().subscribe(r => this.partners = r.data || []);
+    const requestedId = Number(this.route.snapshot.queryParamMap.get('partnerId')) || null;
+    this.api.getChatPartners().subscribe(r => {
+      this.partners = r.data || [];
+      if (requestedId) {
+        const partner = this.partners.find(p => p.id === requestedId);
+        if (partner) this.openChat(partner);
+      }
+    });
+    this.api.getConversations().subscribe(r => {
+      this.conversations = r.data || [];
+      if (this.selectedPartnerId == null && !requestedId && this.conversations.length > 0) {
+        this.openChat(this.conversations[0]);
+      }
+    });
   }
 
   loadConversations() {

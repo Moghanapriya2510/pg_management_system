@@ -61,8 +61,11 @@
              [style.color]="r.status==='PAID' ? 'var(--secondary)' : r.status==='OVERDUE' ? 'var(--danger)' : 'var(--warning)'">
           ₹{{ r.amount | number }}
         </div>
-        <div *ngIf="r.status!=='PAID'" style="font-size:0.75rem;color:var(--gray-400);margin-top:2px">
-          Contact owner to pay
+        <div *ngIf="r.status==='OVERDUE'" style="font-size:0.75rem;color:var(--danger);margin-top:2px;font-weight:600">
+          Payment overdue
+        </div>
+        <div *ngIf="r.status==='PENDING'" style="font-size:0.75rem;color:var(--gray-400);margin-top:2px">
+          Awaiting payment
         </div>
       </div>
     </div>

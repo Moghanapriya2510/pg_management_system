@@ -1,6 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { RentRecord } from '../../core/models/models';
 
@@ -21,7 +22,11 @@ export class RentComponent implements OnInit {
   sendingReminders = false;
   reminderResult = '';
 
-  constructor(private api: ApiService) {}
+  constructor(private api: ApiService, private router: Router) {}
+
+  messageTenant(tenantId: number) {
+    this.router.navigate(['/owner/messages'], { queryParams: { partnerId: tenantId } });
+  }
   ngOnInit() { this.load(); }
 
   load() {

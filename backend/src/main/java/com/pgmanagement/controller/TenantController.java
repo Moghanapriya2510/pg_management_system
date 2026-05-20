@@ -231,4 +231,37 @@ public class TenantController {
         forumService.deleteReply(id, getUser(ud));
         return ResponseEntity.ok(ApiResponse.success("Deleted", null));
     }
+
+    // ── PG Reviews ─────────────────────────────────────
+    @PostMapping("/reviews")
+    public ResponseEntity<ApiResponse<PGReview>> submitReview(
+            @AuthenticationPrincipal UserDetails ud,
+            @RequestBody Map<String, Object> body) {
+        Integer rating = Integer.valueOf(body.get("rating").toString());
+        String comment = body.get("comment") != null ? body.get("comment").toString() : null;
+        return ResponseEntity.ok(ApiResponse.success("Saved",
+                tenantService.submitOrUpdateReview(getUser(ud), rating, comment)));
+    }
+
+    @GetMapping("/reviews/my")
+    public ResponseEntity<ApiResponse<PGReview>> getMyReview(@AuthenticationPrincipal UserDetails ud) {
+        return ResponseEntity.ok(ApiResponse.success("OK",
+                tenantService.getMyReview(getUser(ud)).orElse(null)));
+    }
+
+    @GetMapping("/pgs/{pgId}/reviews")
+    public ResponseEntity<ApiResponse<List<PGReview>>> getReviewsForPG(@PathVariable Long pgId) {
+        return ResponseEntity.ok(ApiResponse.success("OK", tenantService.getReviewsForPG(pgId)));
+    }
+
+    @GetMapping("/pgs/{pgId}/rating")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getRatingSummary(@PathVariable Long pgId) {
+        return ResponseEntity.ok(ApiResponse.success("OK", tenantService.getPGRatingSummary(pgId)));
+    }
+
+    // ── Electricity Bills (read-only) ──
+    @GetMapping("/electricity-bills")
+    public ResponseEntity<ApiResponse<List<ElectricityBill>>> getMyBills(@AuthenticationPrincipal UserDetails ud) {
+        return ResponseEntity.ok(ApiResponse.success("OK", tenantService.getMyElectricityBills(getUser(ud))));
+    }
 }
