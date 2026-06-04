@@ -22,10 +22,29 @@ export class TenantsComponent implements OnInit {
   rejectingId: number | null = null;
   rejectNote = '';
 
+  // Unseen room-request badge (same logic as sidebar)
+  unseenRoomRequests = 0;
+  private static readonly LAST_SEEN_KEY = 'owner_lastSeenRoomRequestsAt';
+
   constructor(private api: ApiService) {}
 
   ngOnInit() {
     this.loadAll();
+    this.refreshRoomRequestBadge();
+  }
+
+  refreshRoomRequestBadge() {
+    this.api.getRoomRequests('PENDING').subscribe({
+      next: r => {
+        const requests = r.data || [];
+        const lastSeen = localStorage.getItem(TenantsComponent.LAST_SEEN_KEY);
+        const lastSeenTime = lastSeen ? new Date(lastSeen).getTime() : 0;
+        this.unseenRoomRequests = requests.filter(req =>
+          new Date(req.createdAt).getTime() > lastSeenTime
+        ).length;
+      },
+      error: () => this.unseenRoomRequests = 0
+    });
   }
 
   loadAll() {

@@ -1,6 +1,12 @@
 <div class="page-header">
   <div><h1>Tenants</h1><p>View and manage all active tenants</p></div>
-  <a routerLink="/owner/room-requests" class="btn btn-primary">📝 Review Room Requests</a>
+  <a routerLink="/owner/room-requests" class="btn btn-primary" style="position:relative">
+    📝 Review Room Requests
+    <span *ngIf="unseenRoomRequests > 0"
+          style="position:absolute;top:-8px;right:-8px;min-width:22px;height:22px;padding:0 6px;background:var(--danger);color:white;border-radius:9999px;font-size:0.75rem;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:var(--shadow);animation:pulse 1.5s ease-in-out infinite">
+      {{ unseenRoomRequests }}
+    </span>
+  </a>
 </div>
 
 <!-- ─────────────────────────────────────────────────────────────── -->

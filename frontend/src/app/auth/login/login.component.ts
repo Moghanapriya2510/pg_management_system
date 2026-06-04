@@ -22,7 +22,11 @@ export class LoginComponent {
   ];
 
   constructor(private auth: AuthService, private router: Router) {
-    if (auth.isLoggedIn()) this.redirect();
+    // Always show the login page on app open — clear any stale session
+    // so the demo / first-time user starts fresh.
+    if (this.auth.isLoggedIn()) {
+      this.auth.logout();
+    }
   }
 
   loginAs(account: { email: string; password: string }) {

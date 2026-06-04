@@ -15,13 +15,15 @@ export class OwnerShellComponent implements OnInit, OnDestroy {
   user = this.auth.getCurrentUser();
   pageTitle = 'Dashboard';
   unreadMessages = 0;
+  unseenRoomRequests = 0;
   private routerSub?: Subscription;
+  private static readonly LAST_SEEN_KEY = 'owner_lastSeenRoomRequestsAt';
 
   navItems = [
     { label: 'Dashboard', icon: '📊', route: '/owner/dashboard' },
     { label: 'My PGs', icon: '🏢', route: '/owner/pgs' },
     { label: 'Rooms', icon: '🚪', route: '/owner/rooms' },
-    { label: 'Tenants', icon: '👥', route: '/owner/tenants' },
+    { label: 'Tenants', icon: '👥', route: '/owner/tenants', badge: 'roomReq' },
     { label: 'Complaints', icon: '📋', route: '/owner/complaints' },
     { label: 'Maintenance', icon: '🔧', route: '/owner/maintenance' },
     { label: 'Announcements', icon: '📢', route: '/owner/announcements' },
@@ -37,7 +39,13 @@ export class OwnerShellComponent implements OnInit, OnDestroy {
     this.refreshCounts();
     this.routerSub = this.router.events
       .pipe(filter(e => e instanceof NavigationEnd))
-      .subscribe(() => this.refreshCounts());
+      .subscribe((event: any) => {
+        // If owner just opened the Room Requests page, mark all current pending requests as "seen"
+        if (event?.urlAfterRedirects?.startsWith('/owner/room-requests')) {
+          localStorage.setItem(OwnerShellComponent.LAST_SEEN_KEY, new Date().toISOString());
+        }
+        this.refreshCounts();
+      });
   }
 
   ngOnDestroy() { this.routerSub?.unsubscribe(); }
@@ -47,10 +55,22 @@ export class OwnerShellComponent implements OnInit, OnDestroy {
       next: r => this.unreadMessages = r.data || 0,
       error: () => {}
     });
+    this.api.getRoomRequests('PENDING').subscribe({
+      next: r => {
+        const requests = r.data || [];
+        const lastSeen = localStorage.getItem(OwnerShellComponent.LAST_SEEN_KEY);
+        const lastSeenTime = lastSeen ? new Date(lastSeen).getTime() : 0;
+        this.unseenRoomRequests = requests.filter(req =>
+          new Date(req.createdAt).getTime() > lastSeenTime
+        ).length;
+      },
+      error: () => this.unseenRoomRequests = 0
+    });
   }
 
   badgeValue(badge: string | undefined): number {
     if (badge === 'msg') return this.unreadMessages;
+    if (badge === 'roomReq') return this.unseenRoomRequests;
     return 0;
   }
 
