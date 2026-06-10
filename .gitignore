@@ -1,0 +1,20 @@
+# ── Build output ───────────────────────────────────────────────
+target/
+
+# ── IDE ────────────────────────────────────────────────────────
+.idea/
+*.iml
+.vscode/
+
+# ── Node / Angular ─────────────────────────────────────────────
+node_modules/
+.angular/
+dist/
+
+# ── Local H2 database (re-seeded on first run by DataSeeder) ────
+backend/data/
+
+# ── Logs / OS junk ─────────────────────────────────────────────
+*.log
+.DS_Store
+Thumbs.db
