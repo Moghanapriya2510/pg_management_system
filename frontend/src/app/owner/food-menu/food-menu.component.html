@@ -62,8 +62,11 @@
       </div>
     </div>
     <div class="modal-footer">
-      <button class="btn btn-outline" (click)="cancelEdit()">Cancel</button>
-      <button class="btn btn-primary" (click)="saveCell()">💾 Save</button>
+      <button class="btn btn-outline" (click)="cancelEdit()" [disabled]="savingCurrent">Cancel</button>
+      <button class="btn btn-primary" (click)="saveCell()" [disabled]="savingCurrent">
+        <span *ngIf="savingCurrent" class="spinner"></span>
+        {{ savingCurrent ? 'Saving…' : '💾 Save' }}
+      </button>
     </div>
   </div>
 </div>

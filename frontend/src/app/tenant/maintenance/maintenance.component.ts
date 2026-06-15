@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/services/api.service';
 import { MaintenanceRequest } from '../../core/models/models';
+import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-tenant-maintenance',
@@ -11,6 +12,7 @@ import { MaintenanceRequest } from '../../core/models/models';
   templateUrl: './maintenance.component.html'
 })
 export class TenantMaintenanceComponent implements OnInit {
+  filesBase = environment.filesBase;
   requests: MaintenanceRequest[] = [];
   loading = true;
   showModal = false;

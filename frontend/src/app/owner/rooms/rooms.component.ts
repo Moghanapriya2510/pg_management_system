@@ -39,7 +39,7 @@ export class RoomsComponent implements OnInit {
   constructor(private api: ApiService) {}
 
   ngOnInit() {
-    this.api.getPGs().subscribe(r => { this.pgs = r.data || []; });
+    this.api.getPGs().subscribe({ next: r => this.pgs = r.data || [], error: () => this.pgs = [] });
     this.loadRooms();
   }
 

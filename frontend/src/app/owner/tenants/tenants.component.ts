@@ -49,7 +49,10 @@ export class TenantsComponent implements OnInit {
 
   loadAll() {
     this.load();
-    this.api.getAllTenantUsers().subscribe(r => this.tenantUsers = r.data || []);
+    this.api.getAllTenantUsers().subscribe({
+      next: r => this.tenantUsers = r.data || [],
+      error: () => this.tenantUsers = []
+    });
     this.loadVacateRequests();
   }
 

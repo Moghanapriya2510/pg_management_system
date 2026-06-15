@@ -35,9 +35,7 @@ public class OwnerCommunicationTest extends BaseTest {
 
     // ─────────────────────────────────────────────────────────────────────
     private void loginAsOwner() {
-        driver.get(TestConfig.BASE_URL + "/login");
-        click(By.xpath("//button[contains(@class,'demo-btn')][contains(normalize-space(.), 'Owner Demo')]"));
-        acceptAlertIfPresent(2);
+        loginWith("owner@demo.com", "demo123");
         wait.until(ExpectedConditions.urlContains("/owner/dashboard"));
         wait.until(ExpectedConditions.visibilityOfElementLocated(
                 By.xpath("//h1[contains(normalize-space(.), 'Dashboard Overview')]")));

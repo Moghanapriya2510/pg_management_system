@@ -38,7 +38,7 @@
         <span>{{ c.createdAt | date:'dd MMM, hh:mm a' }}</span>
       </div>
       <div *ngIf="c.imageUrls?.length" style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">
-        <img *ngFor="let img of c.imageUrls.slice(0,3)" [src]="'http://localhost:8082'+img"
+        <img *ngFor="let img of c.imageUrls.slice(0,3)" [src]="filesBase+img"
              style="width:48px;height:48px;border-radius:6px;object-fit:cover;border:1px solid var(--gray-200)">
         <div *ngIf="c.imageUrls.length>3" style="width:48px;height:48px;border-radius:6px;background:var(--gray-100);display:flex;align-items:center;justify-content:center;font-size:0.75rem;color:var(--gray-500)">
           +{{ c.imageUrls.length-3 }}
@@ -68,7 +68,7 @@
       <div *ngIf="selected.imageUrls?.length" style="margin-bottom:16px">
         <div style="font-size:0.75rem;color:var(--gray-400);margin-bottom:8px">Attached Photos</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <img *ngFor="let img of selected.imageUrls" [src]="'http://localhost:8082'+img"
+          <img *ngFor="let img of selected.imageUrls" [src]="filesBase+img"
                style="width:80px;height:80px;border-radius:8px;object-fit:cover;border:1px solid var(--gray-200)">
         </div>
       </div>

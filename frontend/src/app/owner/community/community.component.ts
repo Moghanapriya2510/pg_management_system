@@ -35,9 +35,12 @@ export class OwnerCommunityComponent implements OnInit {
   constructor(private api: ApiService, private auth: AuthService) {}
 
   ngOnInit() {
-    this.api.getPGs().subscribe(r => {
-      this.pgs = r.data || [];
-      this.composePgId = this.pgs[0]?.id || null;
+    this.api.getPGs().subscribe({
+      next: r => {
+        this.pgs = r.data || [];
+        this.composePgId = this.pgs[0]?.id || null;
+      },
+      error: () => this.pgs = []
     });
     this.load();
   }

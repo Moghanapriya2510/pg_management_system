@@ -32,13 +32,21 @@ export class OwnerFoodMenuComponent implements OnInit {
   constructor(private api: ApiService) {}
 
   ngOnInit() {
-    this.api.getPGs().subscribe(r => {
-      this.pgs = r.data || [];
-      if (this.pgs.length > 0) {
-        this.selectedPgId = this.pgs[0].id;
-        this.load();
-      }
+    this.api.getPGs().subscribe({
+      next: r => {
+        this.pgs = r.data || [];
+        if (this.pgs.length > 0) {
+          this.selectedPgId = this.pgs[0].id;
+          this.load();
+        }
+      },
+      error: () => {}
     });
+  }
+
+  /** True while the currently-edited cell is being saved (disables the Save button). */
+  get savingCurrent(): boolean {
+    return !!this.editing && !!this.saving[this.key(this.editing.day, this.editing.meal)];
   }
 
   load() {

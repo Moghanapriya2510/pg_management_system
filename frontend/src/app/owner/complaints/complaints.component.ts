@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/services/api.service';
 import { Complaint } from '../../core/models/models';
+import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-complaints',
@@ -11,6 +12,7 @@ import { Complaint } from '../../core/models/models';
   templateUrl: './complaints.component.html'
 })
 export class ComplaintsComponent implements OnInit {
+  filesBase = environment.filesBase;
   complaints: Complaint[] = [];
   loading = true;
   selected: Complaint | null = null;

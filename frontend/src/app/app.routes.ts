@@ -30,7 +30,8 @@ export const routes: Routes = [
       { path: 'rent', loadComponent: () => import('./owner/rent/rent.component').then(m => m.RentComponent) },
       { path: 'food-menu', loadComponent: () => import('./owner/food-menu/food-menu.component').then(m => m.OwnerFoodMenuComponent) },
       { path: 'community', loadComponent: () => import('./owner/community/community.component').then(m => m.OwnerCommunityComponent) },
-      { path: 'messages', loadComponent: () => import('./shared/messages/messages.component').then(m => m.MessagesComponent) }
+      { path: 'messages', loadComponent: () => import('./shared/messages/messages.component').then(m => m.MessagesComponent) },
+      { path: 'notifications', loadComponent: () => import('./owner/notifications/notifications.component').then(m => m.OwnerNotificationsComponent) }
     ]
   },
   {

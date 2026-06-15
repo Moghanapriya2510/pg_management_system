@@ -109,6 +109,18 @@ public abstract class BaseTest {
     }
 
     /**
+     * Logs in by typing credentials on the /login page and submitting.
+     * (The old one-click "demo login" buttons were removed for production.)
+     */
+    protected void loginWith(String email, String password) {
+        driver.get(TestConfig.BASE_URL + "/login");
+        type(By.cssSelector("input[name='email']"), email);
+        type(By.cssSelector("input[name='password']"), password);
+        click(By.xpath("//button[@type='submit']"));
+        acceptAlertIfPresent(2);
+    }
+
+    /**
      * Clicks OK on a native browser alert/confirm if one appears within
      * {@code seconds}. Safe to call when no dialog shows up — it just returns.
      * (Note: the driver is also configured to auto-accept any unexpected dialog.)

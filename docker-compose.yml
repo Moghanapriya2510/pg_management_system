@@ -1,0 +1,29 @@
+# ─────────────────────────────────────────────────────────────────────
+# Local MySQL for the PG Management backend (default `mysql` profile).
+#   Start:  docker-compose up -d
+#   Stop:   docker-compose down           (data kept in the named volume)
+#   Reset:  docker-compose down -v        (drops all data)
+#
+# Credentials default to root/root to match the backend dev fallbacks.
+# Override by exporting DB_PASSWORD (and MYSQL_ROOT_PASSWORD) before `up`.
+# ─────────────────────────────────────────────────────────────────────
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: pg-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-root}
+      MYSQL_DATABASE: pg_management
+    ports:
+      - "3306:3306"
+    volumes:
+      - pg_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pg_mysql_data:

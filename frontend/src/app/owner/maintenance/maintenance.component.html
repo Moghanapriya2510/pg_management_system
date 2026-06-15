@@ -61,7 +61,7 @@
       <div *ngIf="selected.imageUrls?.length" style="margin-bottom:16px">
         <div style="font-size:0.75rem;color:var(--gray-400);margin-bottom:8px">Photos</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <img *ngFor="let img of selected.imageUrls" [src]="'http://localhost:8082'+img" style="width:72px;height:72px;border-radius:8px;object-fit:cover">
+          <img *ngFor="let img of selected.imageUrls" [src]="filesBase+img" style="width:72px;height:72px;border-radius:8px;object-fit:cover">
         </div>
       </div>
       <div class="form-group">

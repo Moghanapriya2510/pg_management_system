@@ -2,11 +2,14 @@ package com.pgmanagement.controller;
 
 import com.pgmanagement.dto.ApiResponse;
 import com.pgmanagement.entity.*;
+import com.pgmanagement.exception.BadRequestException;
+import com.pgmanagement.exception.NotFoundException;
 import com.pgmanagement.repository.UserRepository;
 import com.pgmanagement.service.FoodMenuService;
 import com.pgmanagement.service.ForumService;
 import com.pgmanagement.service.OwnerService;
 import com.pgmanagement.service.ReminderService;
+import com.pgmanagement.service.RentGenerationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -26,10 +29,20 @@ public class OwnerController {
     private final FoodMenuService foodMenuService;
     private final ForumService forumService;
     private final ReminderService reminderService;
+    private final RentGenerationService rentGenerationService;
 
     private User getUser(UserDetails userDetails) {
         return userRepository.findByEmail(userDetails.getUsername())
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new NotFoundException("User not found"));
+    }
+
+    /** Read a required value from a request-body map, or fail with a clean 400 (instead of an NPE/500). */
+    private static String required(Map<String, ?> body, String key) {
+        Object v = body != null ? body.get(key) : null;
+        if (v == null || v.toString().isBlank()) {
+            throw new BadRequestException("'" + key + "' is required");
+        }
+        return v.toString();
     }
 
     // ── Dashboard ────────────────────────────────────────
@@ -82,8 +95,9 @@ public class OwnerController {
     }
 
     @GetMapping("/pg/{pgId}/rooms")
-    public ResponseEntity<ApiResponse<List<Room>>> getRoomsByPG(@PathVariable Long pgId) {
-        return ResponseEntity.ok(ApiResponse.success("OK", ownerService.getRoomsByPG(pgId)));
+    public ResponseEntity<ApiResponse<List<Room>>> getRoomsByPG(@PathVariable Long pgId,
+                                                                 @AuthenticationPrincipal UserDetails ud) {
+        return ResponseEntity.ok(ApiResponse.success("OK", ownerService.getRoomsByPG(pgId, getUser(ud))));
     }
 
     // ── Room Requests (NEW assignment flow) ─────────────────
@@ -256,6 +270,15 @@ public class OwnerController {
                 Map.of("count", n)));
     }
 
+    /** Manually (re)generate the current month's rent for this owner's active tenants. */
+    @PostMapping("/rent/generate")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> generateRent(@AuthenticationPrincipal UserDetails ud) {
+        int n = rentGenerationService.generateForOwner(getUser(ud));
+        return ResponseEntity.ok(ApiResponse.success(
+                n + " rent record(s) generated for this month",
+                Map.of("count", n)));
+    }
+
     // ── Food Menu ────────────────────────────────────────
     @GetMapping("/pg/{pgId}/food-menu")
     public ResponseEntity<ApiResponse<List<FoodMenu>>> getFoodMenu(@PathVariable Long pgId,
@@ -268,8 +291,14 @@ public class OwnerController {
     public ResponseEntity<ApiResponse<FoodMenu>> upsertFoodMenuCell(@PathVariable Long pgId,
                                                                       @RequestBody Map<String, String> body,
                                                                       @AuthenticationPrincipal UserDetails ud) {
-        FoodMenu.DayOfWeek day = FoodMenu.DayOfWeek.valueOf(body.get("dayOfWeek"));
-        FoodMenu.MealType meal = FoodMenu.MealType.valueOf(body.get("mealType"));
+        FoodMenu.DayOfWeek day;
+        FoodMenu.MealType meal;
+        try {
+            day = FoodMenu.DayOfWeek.valueOf(required(body, "dayOfWeek"));
+            meal = FoodMenu.MealType.valueOf(required(body, "mealType"));
+        } catch (IllegalArgumentException ex) {
+            throw new BadRequestException("Invalid dayOfWeek/mealType");
+        }
         String items = body.get("items");
         String notes = body.get("notes");
         return ResponseEntity.ok(ApiResponse.success("Saved",
@@ -332,9 +361,14 @@ public class OwnerController {
     public ResponseEntity<ApiResponse<ElectricityBill>> saveElectricityBill(
             @AuthenticationPrincipal UserDetails ud,
             @RequestBody Map<String, Object> body) {
-        Long roomId = Long.valueOf(body.get("roomId").toString());
-        String month = body.get("month").toString();
-        java.math.BigDecimal amount = new java.math.BigDecimal(body.get("amount").toString());
+        Long roomId = Long.valueOf(required(body, "roomId"));
+        String month = required(body, "month");
+        java.math.BigDecimal amount;
+        try {
+            amount = new java.math.BigDecimal(required(body, "amount"));
+        } catch (NumberFormatException ex) {
+            throw new BadRequestException("'amount' must be a valid number");
+        }
         String note = body.get("note") != null ? body.get("note").toString() : null;
         return ResponseEntity.ok(ApiResponse.success("Saved",
                 ownerService.setElectricityBill(getUser(ud), roomId, month, amount, note)));

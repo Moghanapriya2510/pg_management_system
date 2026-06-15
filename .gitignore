@@ -13,6 +13,13 @@ dist/
 
 # ── Local H2 database (re-seeded on first run by DataSeeder) ────
 backend/data/
+data/
+**/data/pg-h2*.db
+
+# ── Uploaded files & local secrets ─────────────────────────────
+uploads/
+**/uploads/
+.env
 
 # ── Logs / OS junk ─────────────────────────────────────────────
 *.log

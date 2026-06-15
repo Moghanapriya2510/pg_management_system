@@ -37,12 +37,11 @@ public class OwnerAddPgTest extends BaseTest {
     @Test(description = "Owner: demo login, browse dashboard, add a new PG")
     public void ownerAddNewPg() {
 
-        // ── STEP 1: Open login and click the "Owner Demo" button ──────────
+        // ── STEP 1: Log in as the demo owner (h2/demo profile seeds this user) ──
         driver.get(TestConfig.BASE_URL + "/login");
         capture("01-login-page");
-        click(By.xpath("//button[contains(@class,'demo-btn')][contains(normalize-space(.), 'Owner Demo')]"));
-        acceptAlertIfPresent(2);
-        System.out.println("[step1] clicked 'Owner Demo'");
+        loginWith("owner@demo.com", "demo123");
+        System.out.println("[step1] logged in as owner@demo.com");
 
         // ── STEP 2: Land on the Owner dashboard ───────────────────────────
         wait.until(ExpectedConditions.urlContains("/owner/dashboard"));

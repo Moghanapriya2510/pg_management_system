@@ -3,6 +3,7 @@ package com.pgmanagement.controller;
 import com.pgmanagement.dto.ApiResponse;
 import com.pgmanagement.entity.DirectMessage;
 import com.pgmanagement.entity.User;
+import com.pgmanagement.exception.NotFoundException;
 import com.pgmanagement.repository.UserRepository;
 import com.pgmanagement.service.MessageService;
 import lombok.RequiredArgsConstructor;
@@ -24,7 +25,7 @@ public class MessageController {
 
     private User getUser(UserDetails ud) {
         return userRepository.findByEmail(ud.getUsername())
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new NotFoundException("User not found"));
     }
 
     /** Conversation summary list (sidebar of chat page). */

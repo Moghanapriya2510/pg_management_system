@@ -1,9 +1,7 @@
 package com.pgmanagement.service;
 
-import com.pgmanagement.entity.Notification;
 import com.pgmanagement.entity.RentRecord;
 import com.pgmanagement.entity.User;
-import com.pgmanagement.repository.NotificationRepository;
 import com.pgmanagement.repository.RentRecordRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -16,18 +14,18 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * Background job that pushes rent-due reminders into the existing notification
- * system. Runs daily at 9:00 AM (cron) and can be triggered manually by the owner
- * via REST endpoint.
+ * Background job that pushes rent-due reminders through {@link NotificationService}
+ * (so each reminder is persisted, pushed live over WebSocket, and emailed when SMTP
+ * is configured). Runs daily at 9:00 AM and can be triggered manually by an owner.
  *
  * <p>Logic per run:
  * <ol>
- *   <li>Find every {@code PENDING} rent record where {@code dueDate} is within 3 days from today
- *       (this includes records already overdue).</li>
- *   <li>For each, send a {@link Notification} to the tenant AND the PG owner.</li>
- *   <li>Skip records that already had a reminder pushed in the last 24 hours
- *       (so daily re-runs don't spam).</li>
- *   <li>Records that are past due date get marked {@code OVERDUE} as a side-effect.</li>
+ *   <li>Find every PENDING <b>or OVERDUE</b> rent record whose {@code dueDate} is within
+ *       {@link #LOOKAHEAD_DAYS} days from today (overdue records are included so they keep
+ *       getting reminded, not reminded only once).</li>
+ *   <li>For each, notify the tenant AND the PG owner.</li>
+ *   <li>Skip records reminded within the last {@link #COOLDOWN_HOURS} hours (anti-spam).</li>
+ *   <li>Past-due records are flipped to OVERDUE as a side-effect.</li>
  * </ol>
  */
 @Service
@@ -35,13 +33,16 @@ import java.util.List;
 @Slf4j
 public class ReminderService {
 
-    /** Send reminders for rent due within this many days (e.g. 2 = "due in <=2 days or already overdue"). */
-    private static final int LOOKAHEAD_DAYS = 2;
-    /** Skip records reminded within this window (prevents spam if job is run repeatedly). */
+    /** Remind for rent due within this many days (also covers already-overdue rent). */
+    private static final int LOOKAHEAD_DAYS = 3;
+    /** Skip records reminded within this window so a re-run doesn't spam. */
     private static final int COOLDOWN_HOURS = 20;
 
+    private static final List<RentRecord.RentStatus> DUE_STATUSES =
+            List.of(RentRecord.RentStatus.PENDING, RentRecord.RentStatus.OVERDUE);
+
     private final RentRecordRepository rentRecordRepository;
-    private final NotificationRepository notificationRepository;
+    private final NotificationService notificationService;
 
     /** Daily 9:00 AM auto-run. */
     @Scheduled(cron = "0 0 9 * * *")
@@ -51,27 +52,22 @@ public class ReminderService {
         log.info("[ReminderService] Scheduled run sent {} reminders.", n);
     }
 
-    /**
-     * Send reminders for every tenant whose rent is due within the lookahead window
-     * (across all owners). Returns count of records actually reminded.
-     */
+    /** Remind every tenant (across all owners) whose rent is due within the lookahead window. */
     @Transactional
     public int sendAllDueReminders() {
         LocalDate cutoff = LocalDate.now().plusDays(LOOKAHEAD_DAYS);
         List<RentRecord> due = rentRecordRepository
-                .findByStatusAndDueDateLessThanEqual(RentRecord.RentStatus.PENDING, cutoff);
+                .findByStatusInAndDueDateLessThanEqual(DUE_STATUSES, cutoff);
         return sendReminders(due);
     }
 
-    /**
-     * Manual trigger by owner — only reminds tenants in their PGs.
-     */
+    /** Manual trigger by an owner — only reminds tenants in their PGs. */
     @Transactional
     public int sendRemindersForOwner(User owner) {
-        List<RentRecord> pending = rentRecordRepository
-                .findByRoom_PgOwnerAndStatus(owner, RentRecord.RentStatus.PENDING);
+        List<RentRecord> records = rentRecordRepository
+                .findByRoom_PgOwnerAndStatusIn(owner, DUE_STATUSES);
         LocalDate cutoff = LocalDate.now().plusDays(LOOKAHEAD_DAYS);
-        List<RentRecord> due = pending.stream()
+        List<RentRecord> due = records.stream()
                 .filter(r -> r.getDueDate() != null && !r.getDueDate().isAfter(cutoff))
                 .toList();
         return sendReminders(due);
@@ -88,9 +84,9 @@ public class ReminderService {
                 continue;
             }
 
+            boolean overdue = r.getDueDate() != null && r.getDueDate().isBefore(LocalDate.now());
             // Mark OVERDUE if past due
-            if (r.getDueDate() != null && r.getDueDate().isBefore(LocalDate.now())
-                    && r.getStatus() == RentRecord.RentStatus.PENDING) {
+            if (overdue && r.getStatus() == RentRecord.RentStatus.PENDING) {
                 r.setStatus(RentRecord.RentStatus.OVERDUE);
             }
 
@@ -99,22 +95,16 @@ public class ReminderService {
             String month = r.getMonth();
             String amount = r.getAmount() != null ? r.getAmount().toPlainString() : "?";
             String dueStr = r.getDueDate() != null ? r.getDueDate().toString() : "soon";
-            boolean overdue = r.getDueDate() != null && r.getDueDate().isBefore(LocalDate.now());
 
-            // Tenant notification
-            notificationRepository.save(Notification.builder()
-                    .user(tenant)
-                    .message((overdue ? "OVERDUE: " : "Reminder: ") + "Rent for " + month
-                            + " of ₹" + amount + " is due " + (overdue ? "since " : "on ") + dueStr)
-                    .type("RENT_REMINDER")
-                    .build());
+            notificationService.notify(tenant,
+                    (overdue ? "OVERDUE: " : "Reminder: ") + "Rent for " + month
+                            + " of ₹" + amount + " is due " + (overdue ? "since " : "on ") + dueStr,
+                    "RENT_REMINDER");
 
-            // Owner notification (light-touch summary)
-            notificationRepository.save(Notification.builder()
-                    .user(owner)
-                    .message(tenant.getName() + " has " + (overdue ? "OVERDUE" : "due") + " rent for " + month + " (₹" + amount + ")")
-                    .type("RENT_REMINDER")
-                    .build());
+            notificationService.notify(owner,
+                    tenant.getName() + " has " + (overdue ? "OVERDUE" : "due") + " rent for "
+                            + month + " (₹" + amount + ")",
+                    "RENT_REMINDER");
 
             r.setReminderSentAt(now);
             rentRecordRepository.save(r);

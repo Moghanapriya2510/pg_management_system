@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.pgmanagement</groupId>
+    <artifactId>pg-management-aggregator</artifactId>
+    <version>1.0.0</version>
+    <packaging>pom</packaging>
+    <name>pg-management-aggregator</name>
+    <description>
+        Aggregator that ties the Spring Boot backend and the Selenium UI tests
+        into a single Maven build so IntelliJ imports both as modules
+        (each keeps its own parent — this only groups them). The Angular
+        frontend builds separately via npm.
+    </description>
+
+    <modules>
+        <module>backend</module>
+        <module>selenium-tests</module>
+    </modules>
+</project>

@@ -4,6 +4,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { Subscription, filter } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { ApiService } from '../../core/services/api.service';
+import { RealtimeService } from '../../core/services/realtime.service';
 
 @Component({
   selector: 'app-owner-shell',
@@ -15,8 +16,10 @@ export class OwnerShellComponent implements OnInit, OnDestroy {
   user = this.auth.getCurrentUser();
   pageTitle = 'Dashboard';
   unreadMessages = 0;
+  unreadNotifications = 0;
   unseenRoomRequests = 0;
   private routerSub?: Subscription;
+  private rtSubs: Subscription[] = [];
   private static readonly LAST_SEEN_KEY = 'owner_lastSeenRoomRequestsAt';
 
   navItems = [
@@ -30,13 +33,25 @@ export class OwnerShellComponent implements OnInit, OnDestroy {
     { label: 'Rent Tracker', icon: '💰', route: '/owner/rent' },
     { label: 'Food Menu', icon: '🍽️', route: '/owner/food-menu' },
     { label: 'Community', icon: '💬', route: '/owner/community' },
-    { label: 'Messages', icon: '✉️', route: '/owner/messages', badge: 'msg' }
+    { label: 'Messages', icon: '✉️', route: '/owner/messages', badge: 'msg' },
+    { label: 'Notifications', icon: '🔔', route: '/owner/notifications', badge: 'notif' }
   ];
 
-  constructor(private auth: AuthService, private router: Router, private api: ApiService) {}
+  constructor(private auth: AuthService, private router: Router,
+              private api: ApiService, private realtime: RealtimeService) {}
 
   ngOnInit() {
     this.refreshCounts();
+    // Open the live channel and update badges in real time (no navigation needed).
+    this.realtime.connect();
+    this.rtSubs.push(
+      this.realtime.badges$.subscribe(b => {
+        this.unreadMessages = b.messages;
+        this.unreadNotifications = b.notifications;
+      }),
+      // A new notification may be a room/vacate request → refresh the "unseen requests" badge.
+      this.realtime.notifications$.subscribe(() => this.refreshCounts())
+    );
     this.routerSub = this.router.events
       .pipe(filter(e => e instanceof NavigationEnd))
       .subscribe((event: any) => {
@@ -48,11 +63,18 @@ export class OwnerShellComponent implements OnInit, OnDestroy {
       });
   }
 
-  ngOnDestroy() { this.routerSub?.unsubscribe(); }
+  ngOnDestroy() {
+    this.routerSub?.unsubscribe();
+    this.rtSubs.forEach(s => s.unsubscribe());
+  }
 
   refreshCounts() {
     this.api.getUnreadMessageCount().subscribe({
       next: r => this.unreadMessages = r.data || 0,
+      error: () => {}
+    });
+    this.api.getOwnerUnreadCount().subscribe({
+      next: r => this.unreadNotifications = r.data || 0,
       error: () => {}
     });
     this.api.getRoomRequests('PENDING').subscribe({
@@ -71,6 +93,7 @@ export class OwnerShellComponent implements OnInit, OnDestroy {
   badgeValue(badge: string | undefined): number {
     if (badge === 'msg') return this.unreadMessages;
     if (badge === 'roomReq') return this.unseenRoomRequests;
+    if (badge === 'notif') return this.unreadNotifications;
     return 0;
   }
 
@@ -79,6 +102,7 @@ export class OwnerShellComponent implements OnInit, OnDestroy {
   }
 
   logout() {
+    this.realtime.disconnect();
     this.auth.logout();
     this.router.navigate(['/login']);
   }

@@ -2,8 +2,9 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, Observable, tap } from 'rxjs';
 import { ApiResponse, AuthResponse } from '../models/models';
+import { environment } from '../../../environments/environment';
 
-const API = 'http://localhost:8082/api/auth';
+const API = `${environment.apiBase}/auth`;
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {

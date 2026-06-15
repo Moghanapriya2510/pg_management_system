@@ -1,6 +1,9 @@
 package com.pgmanagement.service;
 
 import com.pgmanagement.entity.*;
+import com.pgmanagement.exception.BadRequestException;
+import com.pgmanagement.exception.ForbiddenException;
+import com.pgmanagement.exception.NotFoundException;
 import com.pgmanagement.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -30,27 +33,21 @@ public class ForumService {
     /** Find the tenant's currently assigned PG, or throw. */
     private PG requireTenantPg(User tenant) {
         RoomAssignment a = roomAssignmentRepo.findByTenantAndIsActive(tenant, true)
-                .orElseThrow(() -> new RuntimeException("You are not currently assigned to a PG; cannot use the community board."));
+                .orElseThrow(() -> new BadRequestException("You are not currently assigned to a PG; cannot use the community board."));
         return a.getRoom().getPg();
     }
 
     // ── List ─────────────────────────────────────────────
     public List<ForumPost> listForOwner(User owner, Long pgIdOrNull) {
         if (pgIdOrNull != null) {
-            PG pg = pgRepo.findById(pgIdOrNull).orElseThrow(() -> new RuntimeException("PG not found"));
-            if (!pg.getOwner().getId().equals(owner.getId())) throw new RuntimeException("Not authorized");
+            PG pg = pgRepo.findById(pgIdOrNull).orElseThrow(() -> new NotFoundException("PG not found"));
+            if (!pg.getOwner().getId().equals(owner.getId())) throw new ForbiddenException("You do not own this PG");
             return populateReplyCounts(postRepo.findByPgOrderByIsPinnedDescCreatedAtDesc(pg));
         }
-        // All PGs the owner has → flatten
+        // All PGs the owner has → fetch every board's posts in a single query (no per-PG N+1).
         List<PG> pgs = pgRepo.findByOwner(owner);
-        return populateReplyCounts(pgs.stream()
-                .flatMap(p -> postRepo.findByPgOrderByIsPinnedDescCreatedAtDesc(p).stream())
-                .sorted((a, b) -> {
-                    int p = Boolean.compare(Boolean.TRUE.equals(b.getIsPinned()), Boolean.TRUE.equals(a.getIsPinned()));
-                    if (p != 0) return p;
-                    return b.getCreatedAt().compareTo(a.getCreatedAt());
-                })
-                .toList());
+        if (pgs.isEmpty()) return List.of();
+        return populateReplyCounts(postRepo.findByPgInOrderByIsPinnedDescCreatedAtDesc(pgs));
     }
 
     public List<ForumPost> listForTenant(User tenant) {
@@ -74,13 +71,13 @@ public class ForumService {
 
         PG pg;
         if (author.getRole() == User.Role.OWNER) {
-            pg = pgRepo.findById(pgId).orElseThrow(() -> new RuntimeException("PG not found"));
-            if (!pg.getOwner().getId().equals(author.getId())) throw new RuntimeException("Not authorized");
+            pg = pgRepo.findById(pgId).orElseThrow(() -> new NotFoundException("PG not found"));
+            if (!pg.getOwner().getId().equals(author.getId())) throw new ForbiddenException("You are not authorized to perform this action");
         } else {
             // Tenant must be assigned to the PG they're posting in.
             pg = requireTenantPg(author);
             if (pgId != null && !pgId.equals(pg.getId())) {
-                throw new RuntimeException("You can only post in your own PG's board");
+                throw new ForbiddenException("You can only post in your own PG's board");
             }
         }
         return postRepo.save(ForumPost.builder()
@@ -94,19 +91,19 @@ public class ForumService {
 
     @Transactional
     public ForumPost togglePin(Long postId, User owner) {
-        ForumPost post = postRepo.findById(postId).orElseThrow(() -> new RuntimeException("Post not found"));
-        if (!post.getPg().getOwner().getId().equals(owner.getId())) throw new RuntimeException("Not authorized");
+        ForumPost post = postRepo.findById(postId).orElseThrow(() -> new NotFoundException("Post not found"));
+        if (!post.getPg().getOwner().getId().equals(owner.getId())) throw new ForbiddenException("You are not authorized to perform this action");
         post.setIsPinned(!Boolean.TRUE.equals(post.getIsPinned()));
         return postRepo.save(post);
     }
 
     @Transactional
     public void deletePost(Long postId, User requester) {
-        ForumPost post = postRepo.findById(postId).orElseThrow(() -> new RuntimeException("Post not found"));
+        ForumPost post = postRepo.findById(postId).orElseThrow(() -> new NotFoundException("Post not found"));
         // Author or PG owner can delete
         boolean isOwner = post.getPg().getOwner().getId().equals(requester.getId());
         boolean isAuthor = post.getAuthor().getId().equals(requester.getId());
-        if (!isOwner && !isAuthor) throw new RuntimeException("Not authorized");
+        if (!isOwner && !isAuthor) throw new ForbiddenException("You are not authorized to perform this action");
 
         // Delete replies first (no cascade defined)
         replyRepo.deleteAll(replyRepo.findByPostOrderByCreatedAtAsc(post));
@@ -115,7 +112,7 @@ public class ForumService {
 
     // ── Replies ──────────────────────────────────────────
     public List<ForumReply> listReplies(Long postId, User requester) {
-        ForumPost post = postRepo.findById(postId).orElseThrow(() -> new RuntimeException("Post not found"));
+        ForumPost post = postRepo.findById(postId).orElseThrow(() -> new NotFoundException("Post not found"));
         // Owner of that PG, or tenant assigned to that PG, can view
         checkPgAccess(requester, post.getPg());
         return replyRepo.findByPostOrderByCreatedAtAsc(post);
@@ -124,7 +121,7 @@ public class ForumService {
     @Transactional
     public ForumReply addReply(Long postId, User author, String body) {
         if (body == null || body.isBlank()) throw new IllegalArgumentException("Reply body is required");
-        ForumPost post = postRepo.findById(postId).orElseThrow(() -> new RuntimeException("Post not found"));
+        ForumPost post = postRepo.findById(postId).orElseThrow(() -> new NotFoundException("Post not found"));
         checkPgAccess(author, post.getPg());
         return replyRepo.save(ForumReply.builder()
                 .post(post)
@@ -135,19 +132,19 @@ public class ForumService {
 
     @Transactional
     public void deleteReply(Long replyId, User requester) {
-        ForumReply reply = replyRepo.findById(replyId).orElseThrow(() -> new RuntimeException("Reply not found"));
+        ForumReply reply = replyRepo.findById(replyId).orElseThrow(() -> new NotFoundException("Reply not found"));
         boolean isOwner = reply.getPost().getPg().getOwner().getId().equals(requester.getId());
         boolean isAuthor = reply.getAuthor().getId().equals(requester.getId());
-        if (!isOwner && !isAuthor) throw new RuntimeException("Not authorized");
+        if (!isOwner && !isAuthor) throw new ForbiddenException("You are not authorized to perform this action");
         replyRepo.delete(reply);
     }
 
     private void checkPgAccess(User user, PG pg) {
         if (user.getRole() == User.Role.OWNER) {
-            if (!pg.getOwner().getId().equals(user.getId())) throw new RuntimeException("Not authorized");
+            if (!pg.getOwner().getId().equals(user.getId())) throw new ForbiddenException("You are not authorized to perform this action");
         } else {
             PG tenantPg = requireTenantPg(user);
-            if (!tenantPg.getId().equals(pg.getId())) throw new RuntimeException("Not authorized");
+            if (!tenantPg.getId().equals(pg.getId())) throw new ForbiddenException("You are not authorized to perform this action");
         }
     }
 }

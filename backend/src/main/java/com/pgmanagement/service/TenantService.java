@@ -1,6 +1,8 @@
 package com.pgmanagement.service;
 
 import com.pgmanagement.entity.*;
+import com.pgmanagement.exception.ForbiddenException;
+import com.pgmanagement.exception.NotFoundException;
 import com.pgmanagement.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -27,6 +29,7 @@ public class TenantService {
     private final RoomRequestRepository roomRequestRepository;
     private final PGReviewRepository pgReviewRepository;
     private final ElectricityBillRepository electricityBillRepository;
+    private final NotificationService notificationService;
 
     // ── Room ─────────────────────────────────────────────
     public Optional<RoomAssignment> getMyRoom(User tenant) {
@@ -34,16 +37,22 @@ public class TenantService {
     }
 
     // ── PG Search (location-based) ───────────────────────
+    /** Max PGs returned by an unfiltered search — guards against loading the entire table. */
+    private static final int SEARCH_LIMIT = 100;
+
     public List<PG> searchPGs(String city, String locality) {
         String c = (city != null && !city.isBlank()) ? city.trim() : null;
         String l = (locality != null && !locality.isBlank()) ? locality.trim() : null;
-        if (c == null && l == null) return pgRepository.findAll();
+        if (c == null && l == null) {
+            // No filters → return a bounded page instead of the whole PG table.
+            return pgRepository.findAll(org.springframework.data.domain.PageRequest.of(0, SEARCH_LIMIT)).getContent();
+        }
         return pgRepository.searchByLocation(c, l);
     }
 
     public PG getPgById(Long pgId) {
         return pgRepository.findById(pgId)
-                .orElseThrow(() -> new RuntimeException("PG not found"));
+                .orElseThrow(() -> new NotFoundException("PG not found"));
     }
 
     // ── Room Request Workflow (tenant submits, owner reviews) ──
@@ -83,13 +92,10 @@ public class TenantService {
                 .build();
         req = roomRequestRepository.save(req);
 
-        // Notify the PG owner
-        Notification notif = Notification.builder()
-                .user(pg.getOwner())
-                .message(tenant.getName() + " submitted a new room request for " + pg.getName())
-                .type("ROOM_REQUEST")
-                .build();
-        notificationRepository.save(notif);
+        // Notify the PG owner (DB + live WebSocket + email)
+        notificationService.notify(pg.getOwner(),
+                tenant.getName() + " submitted a new room request for " + pg.getName(),
+                "ROOM_REQUEST");
         return req;
     }
 
@@ -100,9 +106,9 @@ public class TenantService {
     @Transactional
     public RoomRequest cancelRoomRequest(User tenant, Long requestId) {
         RoomRequest req = roomRequestRepository.findById(requestId)
-                .orElseThrow(() -> new RuntimeException("Request not found"));
+                .orElseThrow(() -> new NotFoundException("Room request not found"));
         if (!req.getTenant().getId().equals(tenant.getId())) {
-            throw new RuntimeException("Not authorized");
+            throw new ForbiddenException("You are not authorized to cancel this request");
         }
         if (req.getStatus() != RoomRequest.Status.PENDING) {
             throw new IllegalArgumentException("Only PENDING requests can be cancelled (current: " + req.getStatus() + ")");
@@ -128,15 +134,12 @@ public class TenantService {
         assignment.setVacateReason(reason);
         RoomAssignment saved = roomAssignmentRepository.save(assignment);
 
-        // Notify the PG owner so they see it on their dashboard
+        // Notify the PG owner so they see it on their dashboard (DB + live WebSocket + email)
         User owner = assignment.getRoom().getPg().getOwner();
-        Notification notif = Notification.builder()
-                .user(owner)
-                .message(tenant.getName() + " has requested to vacate Room "
-                        + assignment.getRoom().getRoomNumber() + " on " + requestedLeaveDate)
-                .type("VACATE_REQUEST")
-                .build();
-        notificationRepository.save(notif);
+        notificationService.notify(owner,
+                tenant.getName() + " has requested to vacate Room "
+                        + assignment.getRoom().getRoomNumber() + " on " + requestedLeaveDate,
+                "VACATE_REQUEST");
         return saved;
     }
 
@@ -216,10 +219,11 @@ public class TenantService {
     @Transactional
     public void markNotificationRead(Long id, User tenant) {
         Notification notif = notificationRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Notification not found"));
-        if (!notif.getUser().getId().equals(tenant.getId())) throw new RuntimeException("Not authorized");
+                .orElseThrow(() -> new NotFoundException("Notification not found"));
+        if (!notif.getUser().getId().equals(tenant.getId())) throw new ForbiddenException("You are not authorized to access this notification");
         notif.setIsRead(true);
         notificationRepository.save(notif);
+        notificationService.pushBadge(tenant); // live badge refresh after marking read
     }
 
     /** Mark every unread notification for this user as read. Used when the bell page opens. */
@@ -228,6 +232,7 @@ public class TenantService {
         List<Notification> unread = notificationRepository.findByUserAndIsRead(user, false);
         for (Notification n : unread) n.setIsRead(true);
         notificationRepository.saveAll(unread);
+        notificationService.pushBadge(user); // live badge refresh
         return unread.size();
     }
 

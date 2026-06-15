@@ -15,6 +15,12 @@ public interface RentRecordRepository extends JpaRepository<RentRecord, Long> {
     /** All pending rent records due on or before the given date, used by the reminder job. */
     List<RentRecord> findByStatusAndDueDateLessThanEqual(RentRecord.RentStatus status, LocalDate cutoff);
 
+    /** Records in any of the given statuses due on or before the date — so OVERDUE rent keeps being reminded. */
+    List<RentRecord> findByStatusInAndDueDateLessThanEqual(List<RentRecord.RentStatus> statuses, LocalDate cutoff);
+
     /** Pending rent records for a single owner — used by manual reminder trigger. */
     List<RentRecord> findByRoom_PgOwnerAndStatus(User owner, RentRecord.RentStatus status);
+
+    /** Records in any status for a single owner — used by the manual reminder trigger. */
+    List<RentRecord> findByRoom_PgOwnerAndStatusIn(User owner, List<RentRecord.RentStatus> statuses);
 }

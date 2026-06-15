@@ -109,11 +109,7 @@ public class TenantDashboardTest extends BaseTest {
 
     // ─────────────────────────────────────────────────────────────────────
     private void loginAsPriya() {
-        driver.get(TestConfig.BASE_URL + "/login");
-        type(By.cssSelector("input[name='email']"), TENANT_EMAIL);
-        type(By.cssSelector("input[name='password']"), TENANT_PASSWORD);
-        click(By.cssSelector("button[type='submit']"));
-        acceptAlertIfPresent(2);
+        loginWith(TENANT_EMAIL, TENANT_PASSWORD);
         wait.until(ExpectedConditions.urlContains("/tenant/dashboard"));
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".sidebar-nav")));
         System.out.println("[login] logged in as " + TENANT_EMAIL);

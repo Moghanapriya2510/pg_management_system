@@ -67,7 +67,42 @@
         <div *ngIf="r.status==='PENDING'" style="font-size:0.75rem;color:var(--gray-400);margin-top:2px">
           Awaiting payment
         </div>
+        <button *ngIf="r.status!=='PAID'" class="btn btn-primary" style="margin-top:8px;padding:6px 14px;font-size:0.8rem"
+                (click)="openPay(r)">Pay Now</button>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- Payment modal (sandbox gateway) -->
+<div *ngIf="payTarget" class="modal-overlay" (click)="closePay()">
+  <div class="modal" style="max-width:420px" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <span class="modal-title">💳 Pay Rent — {{ payTarget.month }}</span>
+      <button class="modal-close" (click)="closePay()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div *ngIf="payError" class="alert alert-error">{{ payError }}</div>
+      <div style="text-align:center;margin-bottom:16px">
+        <div style="font-size:0.8rem;color:var(--gray-400)">Amount payable</div>
+        <div style="font-size:2rem;font-weight:800">₹{{ payTarget.amount | number }}</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Payment method</label>
+        <select class="form-control" [(ngModel)]="payMethod" [disabled]="paying">
+          <option *ngFor="let m of methods" [value]="m">{{ m }}</option>
+        </select>
+      </div>
+      <p style="font-size:0.75rem;color:var(--gray-400)">
+        This is a sandbox gateway — no real money is charged.
+      </p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" (click)="closePay()" [disabled]="paying">Cancel</button>
+      <button class="btn btn-primary" (click)="confirmPay()" [disabled]="paying">
+        <span *ngIf="paying" class="spinner"></span>
+        {{ paying ? 'Processing…' : 'Pay ₹' + (payTarget.amount | number) }}
+      </button>
     </div>
   </div>
 </div>

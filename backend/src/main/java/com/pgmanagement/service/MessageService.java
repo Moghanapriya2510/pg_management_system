@@ -3,6 +3,9 @@ package com.pgmanagement.service;
 import com.pgmanagement.entity.DirectMessage;
 import com.pgmanagement.entity.RoomAssignment;
 import com.pgmanagement.entity.User;
+import com.pgmanagement.exception.BadRequestException;
+import com.pgmanagement.exception.ForbiddenException;
+import com.pgmanagement.exception.NotFoundException;
 import com.pgmanagement.repository.DirectMessageRepository;
 import com.pgmanagement.repository.RoomAssignmentRepository;
 import com.pgmanagement.repository.UserRepository;
@@ -25,44 +28,47 @@ public class MessageService {
     private final DirectMessageRepository messageRepo;
     private final UserRepository userRepo;
     private final RoomAssignmentRepository roomAssignmentRepo;
+    private final RealtimePublisher realtime;
+    private final NotificationService notificationService;
 
     /** Send a message after validating the sender/recipient relationship. */
     @Transactional
     public DirectMessage send(User sender, Long recipientId, String body) {
-        if (body == null || body.isBlank()) throw new IllegalArgumentException("Message body is required");
+        if (body == null || body.isBlank()) throw new BadRequestException("Message body is required");
         User recipient = userRepo.findById(recipientId)
-                .orElseThrow(() -> new RuntimeException("Recipient not found"));
+                .orElseThrow(() -> new NotFoundException("Recipient not found"));
         if (sender.getId().equals(recipient.getId())) {
-            throw new IllegalArgumentException("Cannot send a message to yourself");
+            throw new BadRequestException("Cannot send a message to yourself");
         }
         if (!canChat(sender, recipient)) {
-            throw new RuntimeException("You can only chat with " + (sender.getRole() == User.Role.TENANT
+            throw new ForbiddenException("You can only chat with " + (sender.getRole() == User.Role.TENANT
                     ? "your PG owner" : "tenants currently assigned to one of your PGs"));
         }
-        return messageRepo.save(DirectMessage.builder()
+        DirectMessage saved = messageRepo.save(DirectMessage.builder()
                 .sender(sender)
                 .recipient(recipient)
                 .body(body.trim())
                 .isRead(false)
                 .build());
+
+        // Push the new message to the recipient live, and refresh their unread badge.
+        realtime.chatTo(recipient.getEmail(), com.pgmanagement.dto.ChatMessageDto.from(saved));
+        notificationService.pushBadge(recipient);
+        return saved;
     }
 
     /** Full chronological chat between two users + mark received messages as read. */
     @Transactional
     public List<DirectMessage> getConversation(User me, Long otherId) {
         User other = userRepo.findById(otherId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
-        if (!canChat(me, other)) throw new RuntimeException("Not authorized to view this conversation");
+                .orElseThrow(() -> new NotFoundException("User not found"));
+        if (!canChat(me, other)) throw new ForbiddenException("Not authorized to view this conversation");
 
-        List<DirectMessage> messages = messageRepo.findConversationBetween(me, other);
-        // Mark messages addressed to me as read
-        for (DirectMessage m : messages) {
-            if (m.getRecipient().getId().equals(me.getId()) && !Boolean.TRUE.equals(m.getIsRead())) {
-                m.setIsRead(true);
-                messageRepo.save(m);
-            }
-        }
-        return messages;
+        // Mark everything they sent me as read in a single bulk UPDATE (no per-row save loop),
+        // then load the now-up-to-date thread.
+        int marked = messageRepo.markConversationRead(me, other);
+        if (marked > 0) notificationService.pushBadge(me); // live badge drop for the reader
+        return messageRepo.findConversationBetween(me, other);
     }
 
     /**

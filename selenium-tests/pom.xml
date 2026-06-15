@@ -39,9 +39,9 @@
     <build>
         <plugins>
             <plugin>
-                <!-- Surefire auto-runs both classes ending in *Test. The bundled
-                     testng.xml is kept as a convenience for IDE / grouped runs;
-                     run it explicitly with -Dsurefire.suiteXmlFiles=testng.xml -->
+                <!-- Surefire auto-runs all classes ending in *Test.
+                     Requires the app running: backend on :8082 and the Angular SPA on
+                     :4200 (seeded `h2`/demo profile), e.g. -DbaseUrl=http://localhost:4200 -->
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>${surefire.version}</version>

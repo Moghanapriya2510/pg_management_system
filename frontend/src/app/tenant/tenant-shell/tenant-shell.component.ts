@@ -4,6 +4,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { Subscription, filter } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { ApiService } from '../../core/services/api.service';
+import { RealtimeService } from '../../core/services/realtime.service';
 
 @Component({
   selector: 'app-tenant-shell',
@@ -16,6 +17,7 @@ export class TenantShellComponent implements OnInit, OnDestroy {
   unreadNotifications = 0;
   unreadMessages = 0;
   private routerSub?: Subscription;
+  private rtSubs: Subscription[] = [];
 
   navItems = [
     { label: 'Dashboard', icon: '📊', route: '/tenant/dashboard' },
@@ -31,10 +33,19 @@ export class TenantShellComponent implements OnInit, OnDestroy {
     { label: 'Notifications', icon: '🔔', route: '/tenant/notifications', badge: 'notif' }
   ];
 
-  constructor(private auth: AuthService, private router: Router, private api: ApiService) {}
+  constructor(private auth: AuthService, private router: Router,
+              private api: ApiService, private realtime: RealtimeService) {}
 
   ngOnInit() {
     this.refreshCounts();
+    // Live badge updates over WebSocket (no navigation/poll needed).
+    this.realtime.connect();
+    this.rtSubs.push(
+      this.realtime.badges$.subscribe(b => {
+        this.unreadNotifications = b.notifications;
+        this.unreadMessages = b.messages;
+      })
+    );
     // Re-fetch counts after every successful navigation so badges reflect
     // freshly-read items as soon as the user comes back to any page.
     this.routerSub = this.router.events
@@ -42,7 +53,10 @@ export class TenantShellComponent implements OnInit, OnDestroy {
       .subscribe(() => this.refreshCounts());
   }
 
-  ngOnDestroy() { this.routerSub?.unsubscribe(); }
+  ngOnDestroy() {
+    this.routerSub?.unsubscribe();
+    this.rtSubs.forEach(s => s.unsubscribe());
+  }
 
   /** Pull both unread counts from server. Errors are swallowed silently — the badge just won't update. */
   refreshCounts() {
@@ -66,5 +80,5 @@ export class TenantShellComponent implements OnInit, OnDestroy {
     return this.user?.name?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) ?? 'TN';
   }
 
-  logout() { this.auth.logout(); this.router.navigate(['/login']); }
+  logout() { this.realtime.disconnect(); this.auth.logout(); this.router.navigate(['/login']); }
 }

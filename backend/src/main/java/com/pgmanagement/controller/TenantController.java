@@ -2,9 +2,12 @@ package com.pgmanagement.controller;
 
 import com.pgmanagement.dto.ApiResponse;
 import com.pgmanagement.entity.*;
+import com.pgmanagement.exception.BadRequestException;
+import com.pgmanagement.exception.NotFoundException;
 import com.pgmanagement.repository.UserRepository;
 import com.pgmanagement.service.FoodMenuService;
 import com.pgmanagement.service.ForumService;
+import com.pgmanagement.service.PaymentService;
 import com.pgmanagement.service.TenantService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -24,10 +27,11 @@ public class TenantController {
     private final UserRepository userRepository;
     private final FoodMenuService foodMenuService;
     private final ForumService forumService;
+    private final PaymentService paymentService;
 
     private User getUser(UserDetails userDetails) {
         return userRepository.findByEmail(userDetails.getUsername())
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new NotFoundException("User not found"));
     }
 
     // ── Dashboard ────────────────────────────────────────
@@ -153,6 +157,16 @@ public class TenantController {
         return ResponseEntity.ok(ApiResponse.success("OK", tenantService.getMyRentHistory(getUser(ud))));
     }
 
+    /** Pay a PENDING/OVERDUE rent record via the (sandbox) payment gateway. */
+    @PostMapping("/rent/{id}/pay")
+    public ResponseEntity<ApiResponse<Payment>> payRent(@PathVariable Long id,
+                                                        @RequestBody(required = false) Map<String, Object> body,
+                                                        @AuthenticationPrincipal UserDetails ud) {
+        String method = body != null && body.get("method") != null ? body.get("method").toString() : null;
+        return ResponseEntity.ok(ApiResponse.success("Payment successful",
+                paymentService.payRent(getUser(ud), id, method)));
+    }
+
     // ── Announcements ────────────────────────────────────
     @GetMapping("/announcements")
     public ResponseEntity<ApiResponse<List<Announcement>>> getAnnouncements(@AuthenticationPrincipal UserDetails ud) {
@@ -237,7 +251,14 @@ public class TenantController {
     public ResponseEntity<ApiResponse<PGReview>> submitReview(
             @AuthenticationPrincipal UserDetails ud,
             @RequestBody Map<String, Object> body) {
-        Integer rating = Integer.valueOf(body.get("rating").toString());
+        Object ratingObj = body.get("rating");
+        if (ratingObj == null) throw new BadRequestException("'rating' is required");
+        Integer rating;
+        try {
+            rating = Integer.valueOf(ratingObj.toString());
+        } catch (NumberFormatException ex) {
+            throw new BadRequestException("'rating' must be a whole number between 1 and 5");
+        }
         String comment = body.get("comment") != null ? body.get("comment").toString() : null;
         return ResponseEntity.ok(ApiResponse.success("Saved",
                 tenantService.submitOrUpdateReview(getUser(ud), rating, comment)));

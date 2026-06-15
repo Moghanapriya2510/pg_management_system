@@ -1,9 +1,11 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
+import { RealtimeService } from '../../core/services/realtime.service';
 import { ConversationSummary, DirectMessage, User } from '../../core/models/models';
 
 /**
@@ -17,7 +19,7 @@ import { ConversationSummary, DirectMessage, User } from '../../core/models/mode
   imports: [CommonModule, FormsModule],
   templateUrl: './messages.component.html'
 })
-export class MessagesComponent implements OnInit {
+export class MessagesComponent implements OnInit, OnDestroy {
   me = this.auth.getCurrentUser();
   conversations: ConversationSummary[] = [];
   partners: User[] = [];
@@ -31,25 +33,47 @@ export class MessagesComponent implements OnInit {
 
   // For "New Chat" picker (filters out partners we already have a conversation with)
   showPicker = false;
+  private rtSub?: Subscription;
 
-  constructor(private api: ApiService, private auth: AuthService, private route: ActivatedRoute) {}
+  constructor(private api: ApiService, private auth: AuthService,
+              private route: ActivatedRoute, private realtime: RealtimeService) {}
 
   ngOnInit() {
     const requestedId = Number(this.route.snapshot.queryParamMap.get('partnerId')) || null;
-    this.api.getChatPartners().subscribe(r => {
-      this.partners = r.data || [];
-      if (requestedId) {
-        const partner = this.partners.find(p => p.id === requestedId);
-        if (partner) this.openChat(partner);
-      }
+    // Single auto-open driver (conversations) prevents the previous two-source race.
+    this.api.getChatPartners().subscribe({
+      next: r => {
+        this.partners = r.data || [];
+        if (requestedId) {
+          const partner = this.partners.find(p => p.id === requestedId);
+          if (partner) this.openChat(partner);
+        }
+      },
+      error: () => {}
     });
-    this.api.getConversations().subscribe(r => {
-      this.conversations = r.data || [];
-      if (this.selectedPartnerId == null && !requestedId && this.conversations.length > 0) {
-        this.openChat(this.conversations[0]);
+    this.api.getConversations().subscribe({
+      next: r => {
+        this.conversations = r.data || [];
+        if (this.selectedPartnerId == null && !requestedId && this.conversations.length > 0) {
+          this.openChat(this.conversations[0]);
+        }
+      },
+      error: () => {}
+    });
+
+    // Live incoming messages.
+    this.realtime.connect();
+    this.rtSub = this.realtime.messages$.subscribe(msg => {
+      if (msg.sender?.id === this.selectedPartnerId) {
+        this.messages = [...this.messages, msg];
+        setTimeout(() => this.scrollToBottom(), 30);
       }
+      // Always refresh the sidebar so the latest message / unread count is current.
+      this.loadConversations();
     });
   }
+
+  ngOnDestroy() { this.rtSub?.unsubscribe(); }
 
   loadConversations() {
     this.api.getConversations().subscribe(r => {

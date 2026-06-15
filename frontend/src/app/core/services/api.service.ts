@@ -2,8 +2,9 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { ApiResponse, Announcement, Complaint, ConversationSummary, DirectMessage, ElectricityBill, FoodMenuCell, ForumPost, ForumReply, MaintenanceRequest, PG, PGRatingSummary, PGReview, RentRecord, Room, RoomAssignment, RoomRequest, RoomSuggestion, User } from '../models/models';
+import { environment } from '../../../environments/environment';
 
-const BASE = 'http://localhost:8082/api';
+const BASE = environment.apiBase;
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
@@ -218,6 +219,9 @@ export class ApiService {
   }
   getMyRent(): Observable<ApiResponse<RentRecord[]>> {
     return this.http.get<ApiResponse<RentRecord[]>>(`${BASE}/tenant/rent`);
+  }
+  payRent(rentId: number, method: string = 'UPI'): Observable<ApiResponse<any>> {
+    return this.http.post<ApiResponse<any>>(`${BASE}/tenant/rent/${rentId}/pay`, { method });
   }
   getTenantAnnouncements(): Observable<ApiResponse<Announcement[]>> {
     return this.http.get<ApiResponse<Announcement[]>>(`${BASE}/tenant/announcements`);

@@ -14,6 +14,9 @@ public interface RoomAssignmentRepository extends JpaRepository<RoomAssignment, 
     long countByRoomAndIsActive(Room room, Boolean isActive);
     List<RoomAssignment> findByRoomInAndIsActive(List<Room> rooms, Boolean isActive);
 
+    /** Every currently-active assignment — used by the monthly rent-generation job. */
+    List<RoomAssignment> findByIsActive(Boolean isActive);
+
     /** Pending vacate requests across all PGs owned by the given owner. */
     List<RoomAssignment> findByRoom_PgOwnerAndIsActiveAndVacateRequestedAtIsNotNull(User owner, Boolean isActive);
 }

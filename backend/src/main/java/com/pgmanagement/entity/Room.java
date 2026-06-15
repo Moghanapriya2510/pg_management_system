@@ -19,6 +19,11 @@ public class Room {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Optimistic-lock guard: two concurrent room-approvals that both flip
+     *  occupancy will collide here, so one rolls back instead of over-assigning. */
+    @Version
+    private Long version;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "pg_id", nullable = false)
     private PG pg;
